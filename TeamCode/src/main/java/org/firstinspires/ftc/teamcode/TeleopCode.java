@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 //import com.qualcomm.robotcore.hardware.DcMotorControllerEx;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 //import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 //import com.qualcomm.robotcore.util.ElapsedTime;
@@ -55,6 +56,8 @@ public class TeleopCode extends OpMode {
     double leftBackPower;
     double rightBackPower;
 
+    // TOGGLE VARS
+
     // Intake Variables
     boolean intakeOn = false;
     boolean lastIntakeToggleState = false;
@@ -74,6 +77,21 @@ public class TeleopCode extends OpMode {
     // Staging Variables
     boolean stagingOn = false;
     boolean lastStagingToggleState = false;
+
+    // Increase Outtake Strength
+    boolean increasing = false;
+    boolean lastIncreasingPress = false;
+    // Decrease Outtake Strength
+    boolean decreasing = false;
+    boolean lastDecreasingPress = false;
+
+    // Field-centric front/side toggle
+    boolean fieldSideFlipped = false;
+    boolean lastFieldSideToggle = false;
+
+    // Telemetry Vars
+    String launcher = "";
+    String stage = "Off";
 
     // Initialize imu
     private IMU imu;
@@ -98,8 +116,8 @@ public class TeleopCode extends OpMode {
         imu = hardwareMap.get(IMU.class, "imu");
         // Adjust the orientation parameters to match your robot
         IMU.Parameters parameters = new IMU.Parameters(new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD));
+                RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD,
+                RevHubOrientationOnRobot.UsbFacingDirection.UP));
         // Without this, the REV Hub's orientation is assumed to be logo up / USB forward
         imu.initialize(parameters);
 
@@ -114,7 +132,7 @@ public class TeleopCode extends OpMode {
         leftBackDrive.setZeroPowerBehavior(BRAKE);
         rightBackDrive.setZeroPowerBehavior(BRAKE);
 
-        outtake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(300, 0, 0, 10));
+        //outtake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(300, 0, 0, 10));
 
 
         telemetry.addData("Status", "Initialized");
@@ -124,47 +142,55 @@ public class TeleopCode extends OpMode {
     }
     @Override
     public void start() {
+        imu.resetYaw();
     }
     @Override
     public void loop() {
-        mecanumDrive(gamepad1.left_stick_y, -gamepad1.left_stick_x, gamepad1.right_stick_x);
-        // Automatic Intake Movement
+        // Setting up Drivetrain
+        mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+
+        // Automatic Intake Movement ---
         boolean intakeToggleState = gamepad1.right_bumper;
 
         if (intakeToggleState && !lastIntakeToggleState) {
             intakeOn = !intakeOn;
             if (intakeOn) {
-                intake.setPower(0.1666);
-                transitionOne.setPower(-0.1666);
+                intake.setPower(1);
+                transitionOne.setPower(-1);
             } else {
                 transitionOne.setPower(0);
                 intake.setPower(0);
             }
         }
-
         lastIntakeToggleState = intakeToggleState;
-        // End Automatic Intake Movement
+        // End Automatic Intake Movement ----
 
         // Automatic Reverse Intake Movement
+        /*
         boolean reverseIntakeToggleState = gamepad1.circle;
 
         if (reverseIntakeToggleState && !lastReverseIntakeToggleState) {
             reverseIntakeOn = !reverseIntakeOn;
             if (reverseIntakeOn) {
-                intake.setPower(-0.1666);
-                transitionOne.setPower(0.1666);
+                //intake.setPower(-1);
+                //transitionOne.setPower(1);
+                transitionTwo.setPower(1);
             } else {
-                intake.setPower(0);
-                transitionOne.setPower(0);
+                //intake.setPower(0);
+                //transitionOne.setPower(0);
+                transitionTwo.setPower(0);
             }
-        }
+        }*/
 
-        lastIntakeToggleState = intakeToggleState;
+        //if (gamepad1.circle) {
+        //    transitionTwo.setPower(1);
+        //}
+
+        //lastReverseIntakeToggleState = reverseIntakeToggleState;
         // End Automatic Reverse Intake Movement
 
-        // Change Outtake Strength
+        // Change Outtake Strength ---
         boolean strengthChangeToggleState = gamepad1.triangle;
-
         if (strengthChangeToggleState && !lastStrengthChangeToggleState) {
             strengthChangeOn =! strengthChangeOn;
             if (strengthChangeOn) {
@@ -173,62 +199,123 @@ public class TeleopCode extends OpMode {
                 OUTTAKE_STRENGTH = OUTTAKE_NEAR;
             }
         }
-        telemetry.addData("Outtake Strength", OUTTAKE_STRENGTH);
         lastStrengthChangeToggleState = strengthChangeToggleState;
-        // End Outtake Strength Change
+        // End Outtake Strength Change ---
 
-        // Change values of outtake
-        if (gamepad1.dpad_up) {
-            if (OUTTAKE_STRENGTH <= 1) {
+
+        // Change values of outtake ---
+
+        boolean increasingPressState = gamepad1.dpad_up;
+        boolean decreasingPressState = gamepad1.dpad_down;
+        if (increasingPressState && !lastIncreasingPress) {
+            //outtakeOn = !outtakeOn;
+            if (OUTTAKE_STRENGTH < 1) {
                 OUTTAKE_STRENGTH += 0.1;
-                outtake.setPower(OUTTAKE_STRENGTH);
+                //outtake.setPower(-OUTTAKE_STRENGTH);
+                launcher = "Increasing Speed";
             }
-        } else if (gamepad1.dpad_down) {
-            if (OUTTAKE_STRENGTH >= 0.5) {
+        } else if (decreasingPressState && !lastDecreasingPress) {
+            if (OUTTAKE_STRENGTH > 0.6) {
                 OUTTAKE_STRENGTH -= 0.1;
-                outtake.setPower(OUTTAKE_STRENGTH);
+                //outtake.setPower(-OUTTAKE_STRENGTH);
+                launcher = "Decreasing Speed";
             }
         }
-        // End change values of outtake
+        lastDecreasingPress = decreasingPressState;
+        lastIncreasingPress = increasingPressState;
+        // End change values of outtake ---
 
-        // Automatic Outtake Movement
+
+        // Automatic Outtake Movement ----
         boolean outtakeToggleState = gamepad1.a; //a is cross
-
         if (outtakeToggleState && !lastOuttakeToggleState) {
             outtakeOn = !outtakeOn;
             if (outtakeOn) {
-                outtake.setPower(-OUTTAKE_STRENGTH);
-            } else {
                 outtake.setPower(0);
+                launcher = "NOT shooting";
+            } else {
+                outtake.setPower(-OUTTAKE_STRENGTH);
+                launcher = "Shooting";
             }
         }
-
         lastOuttakeToggleState = outtakeToggleState;
-        // End Automatic Outtake Movement
+        // End Automatic Outtake Movement ----
 
-        // Staging Movement
+
+        // Staging Movement ----
         boolean stagingToggleState = gamepad1.left_bumper;
-
         if (stagingToggleState && !lastStagingToggleState) {
             stagingOn = !stagingOn;
             if (stagingOn) {
+                stage = "Staging";
                 transitionTwo.setPower(-1);
             } else {
                 transitionTwo.setPower(0);
+                stage = "Off";
             }
         }
-
         lastStagingToggleState = stagingToggleState;
-        // End Staging Movement
+        // End Staging Movement ----
+
+
+        // Decide final power for transitionTwo based on staging + reverse hold
+        boolean reverseIntakeHeld = gamepad1.circle;
+        double transitionTwoPower = 0.0;                               // <<< CHANGED
+        double outtakePower = 0.0;
+        if (reverseIntakeHeld) {
+            transitionTwoPower = 1;    // override to reverse when square held
+            outtakePower = 0.7;
+            launcher = "REVERSING";
+            stage = "REVERSING";
+        } else {
+            if (stagingOn) {
+                transitionTwoPower = -1;   // normal direction (left bumper toggle)
+            }
+            if (outtakeOn) {
+                outtakePower = -OUTTAKE_STRENGTH;
+                launcher = "Shooting";
+            } else {
+                outtakePower = 0.0;
+                launcher = "Not Shooting";
+            }
+        }
+        transitionTwo.setPower(transitionTwoPower);
+        outtake.setPower(outtakePower);
+        // --- End combined transitionTwo control ---
+
+        // Swap Field Centric
+        boolean fieldSideToggle = gamepad1.square;
+        if (fieldSideToggle && !lastFieldSideToggle) {
+            fieldSideFlipped = !fieldSideFlipped;
+        }
+        lastFieldSideToggle = fieldSideToggle;
+        String fieldSide;
+        if (fieldSideFlipped) {
+            fieldSide = "RED";
+        } else {
+            fieldSide = "BLUE";
+        }
+
+
+        // Telemetry Statements
+        telemetry.addData("Field Side", fieldSide);
+        telemetry.addData("Shooting Status", launcher);
+        telemetry.addData("Outtake Strength", OUTTAKE_STRENGTH);
+        telemetry.addData("Staging", stage);
+
 
     }
     @Override
     public void stop() {
     }
 
-    void mecanumDrive(double y, double x, double rx){ // this drive has field centric code from GMZERO
+    /*void mecanumDrive(double y, double x, double rx){ // this drive has field centric code from GMZERO
         double botHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
+        // If we flipped the field side, treat the robot as if it's rotated 180°
+        if (fieldSideFlipped) {
+            botHeading += Math.PI;
+        }
         // Rotate the movement direction counter to the bot's rotation
         double rotX = x * Math.cos(-botHeading) - y * Math.sin(-botHeading);
         double rotY = x * Math.sin(-botHeading) + y * Math.cos(-botHeading);
@@ -248,6 +335,25 @@ public class TeleopCode extends OpMode {
         leftBackDrive.setPower(backLeftPower);
         rightFrontDrive.setPower(frontRightPower);
         rightBackDrive.setPower(backRightPower);
+    }*/
+    void mecanumDrive(double forward, double strafe, double rotate){
+
+        /* the denominator is the largest motor power (absolute value) or 1
+         * This ensures all the powers maintain the same ratio,
+         * but only if at least one is out of the range [-1, 1]
+         */
+        double denominator = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(rotate), 1);
+
+        leftFrontPower = (forward + strafe + rotate) / denominator;
+        rightFrontPower = (forward - strafe - rotate) / denominator;
+        leftBackPower = (forward - strafe + rotate) / denominator;
+        rightBackPower = (forward + strafe - rotate) / denominator;
+
+        leftFrontDrive.setPower(leftFrontPower);
+        rightFrontDrive.setPower(rightFrontPower);
+        leftBackDrive.setPower(leftBackPower);
+        rightBackDrive.setPower(rightBackPower);
+
     }
 }
 
