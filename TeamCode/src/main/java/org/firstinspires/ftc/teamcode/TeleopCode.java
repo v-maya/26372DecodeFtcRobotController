@@ -30,7 +30,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * Since the dynamics of a launcher wheel system varies greatly from those of most other FTC mechanisms,
  * we will also need to adjust the "PIDF" coefficients with some that are a better fit for our application.
  */
-@TeleOp(name = "Teleop Code for Meet 3")
+@TeleOp(name = "Tournament Code")
 public class TeleopCode extends OpMode {
     // Values for setting the flywheel to consistent values:
     final double LAUNCHER_TARGET_VELOCITY = 1125;
@@ -284,7 +284,7 @@ public class TeleopCode extends OpMode {
         // --- End combined transitionTwo control ---
 
         // Swap Field Centric
-        boolean fieldSideToggle = gamepad1.square;
+        /*boolean fieldSideToggle = gamepad1.square;
         if (fieldSideToggle && !lastFieldSideToggle) {
             fieldSideFlipped = !fieldSideFlipped;
         }
@@ -294,11 +294,11 @@ public class TeleopCode extends OpMode {
             fieldSide = "RED";
         } else {
             fieldSide = "BLUE";
-        }
+        }*/
 
 
         // Telemetry Statements
-        telemetry.addData("Field Side", fieldSide);
+        //telemetry.addData("Field Side", fieldSide);
         telemetry.addData("Shooting Status", launcher);
         telemetry.addData("Outtake Strength", OUTTAKE_STRENGTH);
         telemetry.addData("Staging", stage);
